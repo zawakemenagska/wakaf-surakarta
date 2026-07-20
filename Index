@@ -1,0 +1,1124 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { 
+  Search, Plus, Download, Edit, Trash2, Save, X, Building2, MapPin, FileText,
+  LayoutDashboard, Database, BarChart3, Settings, Menu, LogOut, FileSpreadsheet, Printer, User, Lock, CheckCircle, ArrowLeft, Camera, Palette, RefreshCw
+} from 'lucide-react';
+
+const darkenHex = (hex, percent = 40) => {
+  hex = hex.replace(/^#/, '');
+  if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+  let r = parseInt(hex.substring(0, 2), 16);
+  let g = parseInt(hex.substring(2, 4), 16);
+  let b = parseInt(hex.substring(4, 6), 16);
+  
+  r = Math.floor(r * (100 - percent) / 100);
+  g = Math.floor(g * (100 - percent) / 100);
+  b = Math.floor(b * (100 - percent) / 100);
+  
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+};
+
+const themeOptions = [
+  { id: 'hijau', name: 'Hijau (Kemenag / Default)', color: '#059669', dark: '#064e3b' },
+  { id: 'biru', name: 'Biru (Pendidikan / Umum)', color: '#2563eb', dark: '#1e3a8a' },
+  { id: 'merah', name: 'Merah (Kesehatan / Sosial)', color: '#e11d48', dark: '#881337' },
+  { id: 'ungu', name: 'Ungu (Elegan / Modern)', color: '#7c3aed', dark: '#4c1d95' },
+  { id: 'gelap', name: 'Abu-abu Gelap (Profesional)', color: '#475569', dark: '#0f172a' },
+];
+
+const kecamatanList = ['Banjarsari', 'Jebres', 'Laweyan', 'Pasar Kliwon', 'Serengan'];
+const tipeNazhirList = ['Perorangan', 'Organisasi', 'Badan Hukum'];
+const peruntukanList = ['Masjid', 'Musholla', 'Pendidikan', 'Pesantren', 'Makam', 'Sosial/Panti Asuhan', 'Lainnya'];
+
+// =========================================================================================
+// MASUKKAN URL GOOGLE APPS SCRIPT ANDA DI SINI
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbwhgWcM-JtfjO5A8I_oqkLa7_TbZgqY1ereOKquDHnRpSK6OeDXCfbvPxEeetmI3N8C/exec'; 
+// =========================================================================================
+
+const DonutChart = ({ dataObj, title }) => {
+  const data = Object.entries(dataObj).sort((a, b) => b[1] - a[1]);
+  const total = data.reduce((sum, [_, val]) => sum + val, 0);
+  const colors = ['#059669', '#3b82f6', '#f59e0b', '#8b5cf6', '#ef4444', '#14b8a6', '#f97316'];
+  let currentOffset = 0;
+
+  return (
+    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col h-full hover:shadow-md transition-shadow">
+      <h3 className="text-base font-bold text-gray-800 mb-6">{title}</h3>
+      <div className="flex flex-col sm:flex-row items-center gap-8 flex-1">
+        <div className="relative w-36 h-36 md:w-44 md:h-44 shrink-0">
+          <svg viewBox="0 0 42 42" className="w-full h-full -rotate-90 drop-shadow-sm">
+            <circle cx="21" cy="21" r="15.9155" fill="transparent" stroke="#f3f4f6" strokeWidth="6" />
+            {data.map(([name, value], i) => {
+              const percent = (value / total) * 100;
+              const strokeDasharray = `${percent} ${100 - percent}`;
+              const offset = 100 - currentOffset;
+              currentOffset += percent;
+              return (
+                <circle key={name} cx="21" cy="21" r="15.9155" fill="transparent" stroke={colors[i % colors.length]} strokeWidth="6" strokeDasharray={strokeDasharray} strokeDashoffset={offset} className="transition-all duration-1000 ease-out hover:opacity-80 cursor-pointer" />
+              )
+            })}
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <span className="text-3xl font-bold text-gray-800">{total}</span>
+            <span className="text-[10px] text-gray-500 uppercase tracking-wider">Total</span>
+          </div>
+        </div>
+        <div className="flex-1 w-full grid grid-cols-1 gap-3">
+          {data.map(([name, value], i) => (
+            <div key={name} className="flex items-center text-sm group">
+              <span className="w-3.5 h-3.5 rounded-full mr-3 shrink-0 transition-transform group-hover:scale-125 shadow-sm" style={{ backgroundColor: colors[i % colors.length] }}></span>
+              <span className="flex-1 text-gray-600 font-medium truncate">{name}</span>
+              <span className="font-bold text-gray-900 bg-gray-50 px-2 py-0.5 rounded-md border border-gray-100">{value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const VerticalBarChart = ({ dataObj, title, themeColor }) => {
+  const data = Object.entries(dataObj);
+  const maxVal = data.length > 0 ? Math.max(...data.map(d => d[1])) : 1;
+  return (
+    <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100 flex flex-col h-full hover:shadow-md transition-shadow">
+      <h3 className="text-base font-bold text-gray-800 mb-2">{title}</h3>
+      <div className="flex-1 flex items-end justify-between h-56 w-full gap-2 mt-4 pt-6">
+        {data.length > 0 ? data.map(([name, value]) => (
+          <div key={name} className="flex flex-col items-center flex-1 group h-full justify-end cursor-pointer">
+            <div className="relative w-full max-w-[56px] flex flex-col justify-end h-full items-center">
+              <span className="text-xs font-bold bg-gray-100 text-gray-800 px-2 py-1 rounded-md opacity-0 group-hover:opacity-100 transition-all transform translate-y-2 group-hover:-translate-y-1 whitespace-nowrap mb-1">{value} Lokasi</span>
+              <div className="w-full rounded-t-md transition-all duration-500 ease-out group-hover:opacity-80 shadow-sm" style={{ height: `${(value / maxVal) * 100}%`, minHeight: '8px', backgroundColor: themeColor }}></div>
+            </div>
+            <span className="text-xs text-gray-600 font-medium mt-3 text-center h-8 leading-tight line-clamp-2">{name}</span>
+          </div>
+        )) : ( <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">Belum ada data</div> )}
+      </div>
+    </div>
+  );
+};
+
+const SimpleBarChart = ({ dataObj, title, colorClass }) => {
+  const entries = Object.entries(dataObj).sort((a, b) => b[1] - a[1]).slice(0, 5); 
+  const maxVal = entries.length > 0 ? Math.max(...entries.map(e => e[1])) : 1;
+  return (
+    <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 flex flex-col h-full break-inside-avoid">
+      <h3 className="text-base font-bold text-gray-800 mb-5">{title}</h3>
+      <div className="space-y-4 flex-1">
+        {entries.length > 0 ? entries.map(([label, value]) => (
+          <div key={label}>
+            <div className="flex justify-between text-sm mb-1.5"><span className="text-gray-700 truncate pr-2 font-medium">{label}</span><span className="font-bold text-gray-900">{value} Lokasi</span></div>
+            <div className="w-full bg-gray-100 rounded-full h-2"><div className={`h-2 rounded-full ${colorClass}`} style={{ width: `${(value / maxVal) * 100}%` }}></div></div>
+          </div>
+        )) : ( <p className="text-sm text-gray-400 text-center py-4">Belum ada data</p> )}
+      </div>
+    </div>
+  );
+};
+
+export default function App() {
+  const [data, setData] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dashboardSearchTerm, setDashboardSearchTerm] = useState('');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [activeMenu, setActiveMenu] = useState('dashboard');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  
+  const [isLoggedIn, setIsLoggedIn] = useState(false); 
+  const [showLogin, setShowLogin] = useState(false); 
+  const [loginForm, setLoginForm] = useState({ username: '', password: '' });
+
+  const [isExporting, setIsExporting] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  
+  const [settings, setSettings] = useState({
+    themeId: 'hijau',
+    themeColor: '#059669', 
+    themeDark: '#064e3b',
+    instansiName: 'Kementerian Agama Kota Surakarta',
+    systemName: 'SIMWAKAF',
+    alamat: 'Jl. Ki Mangunsarkoro No. 115, Surakarta',
+    pejabatName: 'H. Ahmad, S.Ag., M.Pd.',
+    pejabatJabatan: 'Kepala Seksi Bimas Islam',
+    pejabatKeterangan: 'NIP. 19700101 200003 1 001', 
+    logo: null
+  });
+  const [tempSettings, setTempSettings] = useState(settings);
+  const [showSaveToast, setShowSaveToast] = useState(false);
+
+  const [searchBy, setSearchBy] = useState('Akta Ikrar Wakaf Nomor');
+  const [filterKecamatan, setFilterKecamatan] = useState('');
+  const [filterStatusAkta, setFilterStatusAkta] = useState('');
+  const [filterStatusTanah, setFilterStatusTanah] = useState('');
+  const [filterPeruntukan, setFilterPeruntukan] = useState('');
+
+  const [formData, setFormData] = useState({
+    id: null, kecamatan: '', kelurahan: '', tipeNazhir: '', namaNazhir: '',
+    namaWakif: '', peruntukan: '', keterangan: '', luas: '',
+    noAiw: '', tglAiw: '', noSertifikat: '', tglSertifikat: '', fileAiw: null, fileSertifikat: null
+  });
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const fetchData = async () => {
+    setIsLoading(true);
+    if(GAS_URL === 'PASTE_URL_WEB_APP_ANDA_DISINI') {
+      setIsLoading(false);
+      return; // Jangan fetch jika URL belum diganti (mencegah error)
+    }
+    
+    try {
+      const response = await fetch(GAS_URL);
+      const result = await response.json();
+      if (result.status === 'success') {
+        setData(result.data);
+      }
+    } catch (error) {
+      console.error("Gagal mengambil data:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    
+    if(GAS_URL === 'PASTE_URL_WEB_APP_ANDA_DISINI') {
+      alert("Mohon masukkan URL Google Apps Script Anda pada variabel GAS_URL di kode sumber.");
+      return;
+    }
+
+    setIsLoading(true);
+    const action = isEditing ? 'update' : 'create';
+    const payload = { action, data: formData };
+
+    try {
+      const response = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // Penting untuk bypass CORS block
+        body: JSON.stringify(payload)
+      });
+      const result = await response.json();
+      
+      if (result.status === 'success') {
+        fetchData(); // Refresh tabel data terbaru
+        setIsModalOpen(false);
+      } else {
+        alert("Gagal menyimpan: " + result.message);
+      }
+    } catch (error) {
+      alert("Terjadi kesalahan jaringan.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if(window.confirm('Apakah Anda yakin ingin menghapus data ini secara permanen dari Spreadsheet?')) {
+      if(GAS_URL === 'PASTE_URL_WEB_APP_ANDA_DISINI') return;
+      
+      setIsLoading(true);
+      try {
+        const payload = { action: 'delete', id };
+        const response = await fetch(GAS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const result = await response.json();
+        
+        if (result.status === 'success') {
+          fetchData();
+        } else {
+          alert("Gagal menghapus: " + result.message);
+        }
+      } catch (error) {
+        alert("Gagal menghapus data.");
+      } finally {
+        setIsLoading(false);
+      }
+    }
+  };
+
+  const handleFileUpload = (e, field) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.type !== 'application/pdf') {
+      alert('Format file tidak valid. Harap unggah file dokumen berformat PDF.');
+      e.target.value = null; return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Ukuran file terlalu besar. Maksimal 10 MB.');
+      e.target.value = null; return;
+    }
+    setFormData(prev => ({ ...prev, [field]: file.name }));
+  };
+
+  const removeFile = (field) => setFormData(prev => ({ ...prev, [field]: null }));
+
+  const filteredData = useMemo(() => {
+    return data.filter(item => 
+      (item.namaWakif && item.namaWakif.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (item.namaNazhir && item.namaNazhir.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (item.kecamatan && item.kecamatan.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (item.kelurahan && item.kelurahan.toLowerCase().includes(searchTerm.toLowerCase()))
+    );
+  }, [data, searchTerm]);
+
+  const publicFilteredData = useMemo(() => {
+    return data.filter(item => {
+      let textMatch = true;
+      if (dashboardSearchTerm) {
+        const term = dashboardSearchTerm.toLowerCase();
+        switch(searchBy) {
+          case 'Akta Ikrar Wakaf Nomor': textMatch = item.noAiw?.toLowerCase().includes(term); break;
+          case 'Akta Ikrar Wakaf Tanggal': textMatch = item.tglAiw?.toLowerCase().includes(term); break;
+          case 'Wakif': textMatch = item.namaWakif?.toLowerCase().includes(term); break;
+          case 'Nadzir': textMatch = item.namaNazhir?.toLowerCase().includes(term) || item.tipeNazhir?.toLowerCase().includes(term); break;
+          case 'Nama Peruntukan': textMatch = item.peruntukan?.toLowerCase().includes(term) || item.keterangan?.toLowerCase().includes(term); break;
+          case 'Sertifikat Nomor': textMatch = item.noSertifikat?.toLowerCase().includes(term); break;
+          case 'Sertifikat Tanggal': textMatch = item.tglSertifikat?.toLowerCase().includes(term); break;
+          case 'Alamat': textMatch = item.kecamatan?.toLowerCase().includes(term) || item.kelurahan?.toLowerCase().includes(term); break;
+          default: textMatch = true;
+        }
+      }
+      const kecMatch = filterKecamatan ? item.kecamatan === filterKecamatan : true;
+      const aktaMatch = filterStatusAkta === 'Sudah' ? !!item.noAiw : (filterStatusAkta === 'Belum' ? !item.noAiw : true);
+      const tanahMatch = filterStatusTanah === 'Bersertifikat' ? !!item.noSertifikat : (filterStatusTanah === 'Belum' ? !item.noSertifikat : true);
+      const perMatch = filterPeruntukan ? item.peruntukan === filterPeruntukan : true;
+      return textMatch && kecMatch && aktaMatch && tanahMatch && perMatch;
+    });
+  }, [data, dashboardSearchTerm, searchBy, filterKecamatan, filterStatusAkta, filterStatusTanah, filterPeruntukan]);
+
+  const hasActivePublicFilter = dashboardSearchTerm || filterKecamatan || filterStatusAkta || filterStatusTanah || filterPeruntukan;
+
+  const dashboardStats = useMemo(() => {
+    const totalWakaf = data.length;
+    const totalLuas = data.reduce((sum, item) => sum + Number(item.luas || 0), 0);
+    const byKecamatan = {}; const byPeruntukan = {}; const byKelurahan = {};
+
+    data.forEach(item => {
+      if(item.kecamatan) byKecamatan[item.kecamatan] = (byKecamatan[item.kecamatan] || 0) + 1;
+      if(item.peruntukan) byPeruntukan[item.peruntukan] = (byPeruntukan[item.peruntukan] || 0) + 1;
+      if(item.kelurahan) byKelurahan[item.kelurahan] = (byKelurahan[item.kelurahan] || 0) + 1;
+    });
+    return { totalWakaf, totalLuas, byKecamatan, byPeruntukan, byKelurahan };
+  }, [data]);
+
+  const handleInputChange = (e) => setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const handleSettingsChange = (e) => setTempSettings(prev => ({ ...prev, [e.target.name]: e.target.value }));
+
+  const handleDirectLogoUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setSettings(prev => ({ ...prev, logo: reader.result }));
+        setTempSettings(prev => ({ ...prev, logo: reader.result }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSaveSettings = (e) => {
+    e.preventDefault();
+    setSettings(tempSettings);
+    setShowSaveToast(true);
+    setTimeout(() => setShowSaveToast(false), 3000);
+  };
+
+  const handleLoginSubmit = (e) => {
+    e.preventDefault();
+    if(loginForm.username && loginForm.password) {
+      setIsLoggedIn(true); setShowLogin(false); setActiveMenu('data'); 
+    } else { alert("Masukkan username dan password!"); }
+  };
+
+  const handleAddNew = () => {
+    setFormData({
+      id: null, kecamatan: kecamatanList[0], kelurahan: '', tipeNazhir: tipeNazhirList[0], 
+      namaNazhir: '', namaWakif: '', peruntukan: peruntukanList[0], keterangan: '', 
+      luas: '', noAiw: '', tglAiw: '', noSertifikat: '', tglSertifikat: '', fileAiw: null, fileSertifikat: null
+    });
+    setIsEditing(false); setIsModalOpen(true);
+  };
+
+  const handleEdit = (item) => { setFormData(item); setIsEditing(true); setIsModalOpen(true); };
+
+  const loadSheetJS = async () => {
+    if (window.XLSX) return true;
+    return new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+      script.onload = () => resolve(true);
+      document.head.appendChild(script);
+    });
+  };
+
+  const exportToExcel = async () => {
+    setIsExporting(true); const loaded = await loadSheetJS();
+    if (!loaded) return setIsExporting(false);
+    const headers = ['No', 'Kecamatan', 'Kelurahan', 'Tipe Nazhir', 'Nama Nazhir', 'Nama Wakif', 'Peruntukan', 'Keterangan', 'Luas (m2)', 'Nomor AIW', 'Tanggal AIW', 'Nomor Sertifikat', 'Tanggal Sertifikat'];
+    const rows = filteredData.map((row, index) => [
+      index + 1, row.kecamatan, row.kelurahan, row.tipeNazhir, row.namaNazhir, row.namaWakif, row.peruntukan, row.keterangan, row.luas, row.noAiw || '', row.tglAiw || '', row.noSertifikat || '', row.tglSertifikat || ''
+    ]);
+    const ws = window.XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, "Data Wakaf");
+    window.XLSX.writeFile(wb, `Database_Wakaf_${new Date().toISOString().split('T')[0]}.xlsx`);
+    setIsExporting(false);
+  };
+
+  const exportPublicToExcel = async () => {
+    setIsExporting(true); const loaded = await loadSheetJS();
+    if (!loaded) return setIsExporting(false);
+    const headers = ['No', 'Kecamatan', 'Kelurahan', 'Tipe Nazhir', 'Nama Nazhir', 'Nama Wakif', 'Peruntukan', 'Keterangan', 'Luas (m2)', 'Nomor AIW', 'Tanggal AIW', 'Nomor Sertifikat', 'Tanggal Sertifikat'];
+    const rows = publicFilteredData.map((row, index) => [
+      index + 1, row.kecamatan, row.kelurahan, row.tipeNazhir, row.namaNazhir, row.namaWakif, row.peruntukan, row.keterangan, row.luas, row.noAiw || '', row.tglAiw || '', row.noSertifikat || '', row.tglSertifikat || ''
+    ]);
+    const ws = window.XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, "Pencarian Wakaf");
+    window.XLSX.writeFile(wb, `Hasil_Pencarian_${new Date().toISOString().split('T')[0]}.xlsx`);
+    setIsExporting(false);
+  };
+
+  const loadHtml2Pdf = async () => {
+    if (window.html2pdf) return true;
+    return new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+      script.onload = () => resolve(true);
+      document.head.appendChild(script);
+    });
+  };
+
+  const exportToPDF = async () => {
+    setIsExportingPdf(true); const loaded = await loadHtml2Pdf();
+    if (!loaded) return setIsExportingPdf(false);
+
+    const element = document.getElementById('laporan-container');
+    const opt = {
+      margin:       0.4,
+      filename:     `Laporan_Wakaf_${new Date().toISOString().split('T')[0]}.pdf`,
+      image:        { type: 'jpeg', quality: 0.98 },
+      html2canvas:  { scale: 2, useCORS: true },
+      jsPDF:        { unit: 'in', format: 'letter', orientation: 'landscape' },
+      pagebreak:    { mode: ['css', 'legacy'] }
+    };
+
+    window.html2pdf().set(opt).from(element).save().then(() => setIsExportingPdf(false));
+  };
+
+  const menuItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'data', label: 'Data Wakaf', icon: Database },
+    { id: 'laporan', label: 'Laporan', icon: BarChart3 },
+    { id: 'pengaturan', label: 'Pengaturan', icon: Settings },
+  ];
+
+  if (showLogin) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-4 font-sans relative" style={{ backgroundColor: settings.themeDark }}>
+        <button onClick={() => setShowLogin(false)} className="absolute top-6 left-6 flex items-center gap-2 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 px-4 py-2 rounded-full transition-all text-sm font-medium">
+          <ArrowLeft size={18} /> Kembali ke Portal Publik
+        </button>
+
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 md:p-10 relative overflow-hidden">
+          <div className="absolute top-0 left-0 w-full h-2" style={{ backgroundColor: settings.themeColor }}></div>
+          <div className="flex flex-col items-center text-center mb-8 relative">
+            <div className="relative group mb-4">
+              <div className="w-24 h-24 bg-gray-50 border-2 border-dashed border-gray-300 rounded-full flex items-center justify-center overflow-hidden">
+                {settings.logo ? <img src={settings.logo} alt="Logo" className="w-full h-full object-contain p-2" /> : <Building2 size={40} className="text-gray-300" />}
+              </div>
+              <label className="absolute bottom-0 right-0 text-white p-2 rounded-full cursor-pointer shadow-lg hover:scale-110 transition-all group-hover:animate-pulse" style={{ backgroundColor: settings.themeColor }} title="Ubah Logo">
+                <Camera size={14} />
+                <input type="file" accept="image/*" className="hidden" onChange={handleDirectLogoUpload} />
+              </label>
+            </div>
+            <h2 className="text-2xl font-bold text-gray-800">Login Administrator</h2>
+            <p className="text-sm text-gray-500 mt-1">{settings.systemName}</p>
+          </div>
+
+          <form onSubmit={handleLoginSubmit} className="space-y-5">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Username</label>
+              <div className="relative">
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                <input type="text" className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg outline-none transition-all" placeholder="Masukkan username" value={loginForm.username} onChange={(e) => setLoginForm({...loginForm, username: e.target.value})} />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                <input type="password" className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg outline-none transition-all" placeholder="Masukkan password" value={loginForm.password} onChange={(e) => setLoginForm({...loginForm, password: e.target.value})} />
+              </div>
+            </div>
+            <button type="submit" className="w-full text-white py-3 rounded-lg font-bold text-[15px] transition-all shadow-md mt-2 hover:brightness-90" style={{ backgroundColor: settings.themeColor }}>
+              Masuk ke Dashboard
+            </button>
+          </form>
+          <div className="mt-8 text-center border-t border-gray-100 pt-6">
+            <p className="text-xs text-gray-400">© {new Date().getFullYear()} {settings.instansiName}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen bg-gray-50 font-sans overflow-hidden">
+      {isLoggedIn && isMobileMenuOpen && ( <div className="fixed inset-0 bg-black/50 z-40 md:hidden" onClick={() => setIsMobileMenuOpen(false)} /> )}
+
+      {isLoggedIn && (
+        <aside className={`fixed md:static inset-y-0 left-0 w-64 text-white flex flex-col z-50 transform transition-transform duration-300 ease-in-out ${isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`} style={{ backgroundColor: settings.themeDark }}>
+          <div className="p-4 flex items-center gap-3 border-b border-white/10 h-20">
+          {settings.logo ? ( <img src={settings.logo} alt="Logo" className="w-8 h-8 object-contain shrink-0 bg-white rounded-sm p-0.5" /> ) : ( <Building2 size={28} className="text-white/80 shrink-0" /> )}
+          <div className="overflow-hidden">
+            <h1 className="text-xl font-bold tracking-wider truncate">{settings.systemName}</h1>
+            <p className="text-[10px] text-white/60 truncate uppercase">{settings.instansiName}</p>
+          </div>
+          <button className="ml-auto md:hidden text-white/60 hover:text-white" onClick={() => setIsMobileMenuOpen(false)}><X size={20} /></button>
+        </div>
+        
+        <nav className="flex-1 py-6 px-3 space-y-1 overflow-y-auto">
+          {menuItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeMenu === item.id;
+            return (
+              <button key={item.id} onClick={() => { setActiveMenu(item.id); setIsMobileMenuOpen(false); }} className={`w-full flex items-center gap-3 px-3 py-3 rounded-lg transition-colors ${isActive ? 'text-white font-medium shadow-sm' : 'text-white/70 hover:bg-white/10 hover:text-white'}`} style={isActive ? { backgroundColor: settings.themeColor } : {}}>
+                <Icon size={20} className={isActive ? 'text-white' : 'text-white/70'} />
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+          <div className="p-4 border-t border-white/10">
+            <button onClick={() => { setIsLoggedIn(false); setActiveMenu('dashboard'); setLoginForm({username:'', password:''}) }} className="w-full flex items-center gap-3 px-3 py-3 text-white/70 hover:bg-red-500 hover:text-white rounded-lg transition-colors">
+              <LogOut size={20} /> Keluar
+            </button>
+          </div>
+        </aside>
+      )}
+
+      {}
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <header className="bg-white shadow-sm border-b border-gray-200 h-20 px-6 flex items-center justify-between shrink-0">
+          {isLoggedIn ? (
+            <>
+              <div className="flex items-center gap-4">
+                <button className="md:hidden text-gray-500 hover:text-gray-900 focus:outline-none" onClick={() => setIsMobileMenuOpen(true)}><Menu size={24} /></button>
+                <h2 className="text-xl font-semibold text-gray-800">{menuItems.find(m => m.id === activeMenu)?.label || 'Menu'}</h2>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full flex items-center justify-center text-white font-bold uppercase" style={{ backgroundColor: settings.themeColor }}>
+                  {loginForm.username ? loginForm.username.charAt(0) : 'A'}
+                </div>
+                <div className="hidden md:block text-sm">
+                  <p className="font-medium text-gray-700">{loginForm.username || 'Admin'}</p>
+                  <p className="text-xs text-gray-500">Administrator</p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="flex items-center justify-between w-full">
+              <div className="flex items-center gap-3">
+                {settings.logo ? ( <img src={settings.logo} alt="Logo" className="w-10 h-10 object-contain shrink-0" /> ) : ( <Building2 size={32} style={{ color: settings.themeColor }} className="shrink-0" /> )}
+                <div>
+                  <h1 className="text-xl font-bold tracking-wider leading-tight" style={{ color: settings.themeDark }}>{settings.systemName}</h1>
+                  <p className="text-[10px] font-bold tracking-widest uppercase" style={{ color: settings.themeColor }}>PORTAL PUBLIK</p>
+                </div>
+              </div>
+              <button onClick={() => setShowLogin(true)} className="flex items-center gap-2 px-5 py-2.5 text-white rounded-lg text-sm font-medium transition-colors shadow-sm hover:brightness-90" style={{ backgroundColor: settings.themeColor }}>
+                Login Admin
+              </button>
+            </div>
+          )}
+        </header>
+
+        {}
+        <main className="flex-1 overflow-y-auto p-4 md:p-6 w-full">
+          
+          {/* TAMPILAN DASHBOARD PUBLIK */}
+          {(!isLoggedIn || activeMenu === 'dashboard') ? (
+            <div className="space-y-6 max-w-7xl mx-auto pb-8">
+              
+              {GAS_URL === 'PASTE_URL_WEB_APP_ANDA_DISINI' && (
+                <div className="bg-amber-100 border border-amber-200 text-amber-800 p-4 rounded-lg flex items-center justify-between">
+                  <p className="text-sm font-medium">⚠️ Peringatan: Anda belum memasukkan URL Google Apps Script. Data tidak akan tersimpan secara permanen. Silakan edit baris "GAS_URL" pada kode sumber (source code).</p>
+                </div>
+              )}
+
+              <div className="rounded-2xl p-6 md:p-10 shadow-lg text-white flex flex-col items-center relative overflow-hidden" style={{ backgroundColor: settings.themeDark }}>
+                <div className="relative z-10 text-center">
+                  <h2 className="text-4xl md:text-5xl font-bold mb-2 tracking-wide">Data Wakaf</h2>
+                  <h3 className="text-lg md:text-xl text-yellow-400 mb-8 font-medium">Pencarian Data</h3>
+                </div>
+                
+                <div className="w-full max-w-4xl space-y-4 relative z-10">
+                  <div className="relative w-full">
+                    <input type="text" placeholder={`Pencarian berdasarkan ${searchBy}`} className="w-full pl-6 pr-12 py-3.5 rounded-full text-gray-900 focus:outline-none shadow-sm text-base bg-white" value={dashboardSearchTerm} onChange={(e) => setDashboardSearchTerm(e.target.value)} />
+                    <button className="absolute right-5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-800"><Search size={22} /></button>
+                  </div>
+
+                  <div className="bg-white rounded-xl p-6 text-gray-800 shadow-sm border border-gray-100 text-left">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-6">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1.5">Berdasarkan</label>
+                        <select className="w-full border border-gray-300 rounded-md py-2 px-3 focus:outline-none text-sm bg-white" value={searchBy} onChange={(e) => setSearchBy(e.target.value)}>
+                          <option value="Akta Ikrar Wakaf Nomor">Akta Ikrar Wakaf Nomor</option>
+                          <option value="Akta Ikrar Wakaf Tanggal">Akta Ikrar Wakaf Tanggal</option>
+                          <option value="Wakif">Wakif</option>
+                          <option value="Nadzir">Nadzir</option>
+                          <option value="Nama Peruntukan">Nama Peruntukan</option>
+                          <option value="Sertifikat Nomor">Sertifikat Nomor</option>
+                          <option value="Sertifikat Tanggal">Sertifikat Tanggal</option>
+                          <option value="Alamat">Alamat</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1.5">Kecamatan</label>
+                        <select className="w-full border border-gray-300 rounded-md py-2 px-3 focus:outline-none text-sm bg-white" value={filterKecamatan} onChange={(e) => setFilterKecamatan(e.target.value)}>
+                          <option value="">- Semua Kecamatan -</option>
+                          {kecamatanList.map(k => <option key={k} value={k}>{k}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1.5">Status Akta</label>
+                        <select className="w-full border border-gray-300 rounded-md py-2 px-3 focus:outline-none text-sm bg-white" value={filterStatusAkta} onChange={(e) => setFilterStatusAkta(e.target.value)}>
+                          <option value="">- Semua Status Akta -</option>
+                          <option value="Sudah">Sudah Ber-Akta (AIW)</option>
+                          <option value="Belum">Belum Ber-Akta</option>
+                        </select>
+                      </div>
+                      <div className="md:col-start-2">
+                        <label className="block text-xs font-medium text-gray-600 mb-1.5">Status Tanah Wakaf</label>
+                        <select className="w-full border border-gray-300 rounded-md py-2 px-3 focus:outline-none text-sm bg-white" value={filterStatusTanah} onChange={(e) => setFilterStatusTanah(e.target.value)}>
+                          <option value="">- Semua Status -</option>
+                          <option value="Bersertifikat">Sudah Bersertifikat</option>
+                          <option value="Belum">Belum Bersertifikat</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-600 mb-1.5">Peruntukkan</label>
+                        <select className="w-full border border-gray-300 rounded-md py-2 px-3 focus:outline-none text-sm bg-white" value={filterPeruntukan} onChange={(e) => setFilterPeruntukan(e.target.value)}>
+                          <option value="">- Semua Peruntukkan -</option>
+                          {peruntukanList.map(p => <option key={p} value={p}>{p}</option>)}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                      <button className="flex items-center gap-2 text-white px-7 py-2.5 rounded-full text-sm font-medium transition-colors shadow-sm hover:brightness-90" style={{ backgroundColor: settings.themeColor }}>
+                        {isLoading ? <RefreshCw className="animate-spin" size={16} /> : <Search size={16} />} Cari
+                      </button>
+                      <button onClick={exportPublicToExcel} disabled={isExporting} className={`flex items-center gap-2 text-white px-7 py-2.5 rounded-full text-sm font-medium transition-colors shadow-sm ${isExporting ? 'opacity-70 cursor-not-allowed' : 'hover:brightness-90'}`} style={{ backgroundColor: settings.themeColor }}>
+                        <FileSpreadsheet size={16} /> {isExporting ? 'Menyiapkan...' : 'Export Excel'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {hasActivePublicFilter && (
+                <div className="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden mb-8">
+                  <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center" style={{ backgroundColor: settings.themeColor + '10' }}>
+                    <h3 className="font-bold" style={{ color: settings.themeDark }}>Hasil Pencarian</h3>
+                    <span className="py-1 px-3 rounded-full text-xs font-bold shadow-sm" style={{ backgroundColor: settings.themeColor + '20', color: settings.themeDark }}>{publicFilteredData.length} Ditemukan</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left whitespace-nowrap">
+                      <thead className="text-xs text-gray-600 uppercase bg-gray-50 border-b border-gray-200">
+                        <tr>
+                          <th className="px-6 py-4">Lokasi</th>
+                          <th className="px-6 py-4">Nazhir</th>
+                          <th className="px-6 py-4">Wakif</th>
+                          <th className="px-6 py-4">Peruntukan</th>
+                          <th className="px-6 py-4">Status Legalitas</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {isLoading ? (
+                           <tr><td colSpan="5" className="px-6 py-12 text-center text-gray-500"><RefreshCw className="mx-auto h-8 w-8 animate-spin text-gray-400 mb-2"/> Memuat data dari server...</td></tr>
+                        ) : publicFilteredData.length > 0 ? (
+                          publicFilteredData.map((row) => (
+                            <tr key={`pub-${row.id}`} className="border-b hover:bg-gray-50 transition-colors">
+                              <td className="px-6 py-4"><div className="font-bold text-gray-800">{row.kecamatan}</div><div className="text-gray-500 text-xs">{row.kelurahan}</div></td>
+                              <td className="px-6 py-4"><div className="font-semibold text-gray-800">{row.namaNazhir}</div><div className="text-gray-500 text-xs">{row.tipeNazhir}</div></td>
+                              <td className="px-6 py-4 font-medium text-gray-800">{row.namaWakif}</td>
+                              <td className="px-6 py-4">
+                                <span className="text-xs font-bold px-2.5 py-1 rounded-md" style={{ backgroundColor: settings.themeColor + '20', color: settings.themeDark }}>{row.peruntukan}</span>
+                                <div className="text-gray-500 text-xs mt-1.5 truncate max-w-[200px]" title={row.keterangan}>{row.keterangan}</div>
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="flex flex-col gap-3">
+                                  <div>
+                                    <div className="text-[10px] uppercase font-bold text-gray-400 mb-1 tracking-wider">AIW / APAIW</div>
+                                    {row.noAiw ? (
+                                      <><div className="text-sm font-medium flex items-center gap-1.5" style={{ color: settings.themeColor }}><FileText size={14}/> {row.noAiw}</div>{row.tglAiw && <div className="text-xs text-gray-500 ml-5 mt-0.5">Tgl: {row.tglAiw}</div>}</>
+                                    ) : ( <div className="text-xs text-red-500 font-medium flex items-center gap-1.5"><X size={14}/> Belum Ada</div> )}
+                                  </div>
+                                  <div className="pt-2 border-t border-gray-100">
+                                    <div className="text-[10px] uppercase font-bold text-gray-400 mb-1 tracking-wider">Sertifikat Wakaf</div>
+                                    {row.noSertifikat ? (
+                                      <><div className="text-sm font-medium flex items-center gap-1.5 text-blue-700"><FileText size={14}/> {row.noSertifikat}</div>{row.tglSertifikat && <div className="text-xs text-gray-500 ml-5 mt-0.5">Tgl Terbit: {row.tglSertifikat}</div>}</>
+                                    ) : ( <div className="text-xs text-amber-500 font-medium flex items-center gap-1.5"><X size={14}/> Belum Bersertifikat</div> )}
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr><td colSpan="5" className="px-6 py-12 text-center text-gray-500"><Search className="mx-auto h-12 w-12 text-gray-300 mb-3" /><p className="text-lg font-medium text-gray-900">Data tidak ditemukan</p></td></tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 flex items-center gap-4 hover:shadow-md transition-shadow" style={{ borderLeftColor: settings.themeColor }}>
+                  <div className="p-3 rounded-lg" style={{ backgroundColor: settings.themeColor + '20', color: settings.themeColor }}><Database size={24} /></div>
+                  <div><p className="text-sm text-gray-500 font-medium mb-0.5">Total Titik Wakaf</p><h3 className="text-2xl font-bold text-gray-800">{dashboardStats.totalWakaf} <span className="text-sm font-normal text-gray-500">Lokasi</span></h3></div>
+                </div>
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 flex items-center gap-4 hover:shadow-md transition-shadow" style={{ borderLeftColor: '#3b82f6' }}>
+                  <div className="p-3 bg-blue-50 rounded-lg text-blue-600"><MapPin size={24} /></div>
+                  <div><p className="text-sm text-gray-500 font-medium mb-0.5">Total Luas Tanah</p><h3 className="text-2xl font-bold text-gray-800">{dashboardStats.totalLuas.toLocaleString('id-ID')} <span className="text-sm font-normal text-gray-500">m²</span></h3></div>
+                </div>
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 flex items-center gap-4 hover:shadow-md transition-shadow" style={{ borderLeftColor: '#f59e0b' }}>
+                  <div className="p-3 bg-amber-50 rounded-lg text-amber-600"><Building2 size={24} /></div>
+                  <div><p className="text-sm text-gray-500 font-medium mb-0.5">Sebaran Kecamatan</p><h3 className="text-2xl font-bold text-gray-800">{Object.keys(dashboardStats.byKecamatan).length} <span className="text-sm font-normal text-gray-500">Kecamatan</span></h3></div>
+                </div>
+                <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100 border-l-4 flex items-center gap-4 hover:shadow-md transition-shadow" style={{ borderLeftColor: '#a855f7' }}>
+                  <div className="p-3 bg-purple-50 rounded-lg text-purple-600"><FileText size={24} /></div>
+                  <div><p className="text-sm text-gray-500 font-medium mb-0.5">Jenis Peruntukan</p><h3 className="text-2xl font-bold text-gray-800">{Object.keys(dashboardStats.byPeruntukan).length} <span className="text-sm font-normal text-gray-500">Kategori</span></h3></div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <VerticalBarChart dataObj={dashboardStats.byKecamatan} title="Statistik Wakaf per Kecamatan" themeColor={settings.themeColor} />
+                <DonutChart dataObj={dashboardStats.byPeruntukan} title="Persentase Peruntukan Wakaf" themeColor={settings.themeColor} />
+                <div className="lg:col-span-2">
+                  <SimpleBarChart dataObj={dashboardStats.byKelurahan} title="Top 5 Kelurahan dengan Lokasi Wakaf Terbanyak" colorClass="bg-amber-500" />
+                </div>
+              </div>
+            </div>
+
+          /* TAMPILAN DASHBOARD ADMIN (MANAGE DATA) */
+          ) : activeMenu === 'data' ? (
+            <>
+              <div className="flex flex-col md:flex-row justify-between items-center bg-white p-4 rounded-lg shadow-sm mb-6 gap-4 border border-gray-100">
+                <div className="relative w-full md:w-96">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+                  <input type="text" placeholder="Cari nama wakif, nazhir, atau lokasi..." className="w-full pl-10 pr-4 py-2 border border-gray-200 rounded-md focus:outline-none transition-all" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+                </div>
+                <div className="flex gap-2 w-full md:w-auto">
+                  <button onClick={() => fetchData()} className="flex-1 md:flex-none flex items-center justify-center gap-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-md hover:bg-gray-50 transition-colors font-medium">
+                     <RefreshCw size={18} className={isLoading ? "animate-spin" : ""} /> Refresh
+                  </button>
+                  <button onClick={exportToExcel} disabled={isExporting} className={`flex-1 md:flex-none flex items-center justify-center gap-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-md transition-colors font-medium ${isExporting ? 'opacity-70' : 'hover:bg-gray-50'}`}><FileSpreadsheet size={18} /> {isExporting ? 'Menyiapkan...' : 'Export Excel'}</button>
+                  <button onClick={handleAddNew} className="flex-1 md:flex-none flex items-center justify-center gap-2 text-white px-4 py-2 rounded-md transition-colors font-medium shadow-sm hover:brightness-90" style={{ backgroundColor: settings.themeColor }}><Plus size={18} /> Tambah Data</button>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm text-left whitespace-nowrap">
+                    <thead className="text-xs text-white uppercase" style={{ backgroundColor: settings.themeColor }}>
+                      <tr>
+                        <th className="px-4 py-3">No</th><th className="px-4 py-3">Lokasi (Kec/Kel)</th><th className="px-4 py-3">Nazhir</th>
+                        <th className="px-4 py-3">Wakif</th><th className="px-4 py-3">Peruntukan</th><th className="px-4 py-3">Luas (m²)</th>
+                        <th className="px-4 py-3">Legalitas AIW</th><th className="px-4 py-3">Sertifikat</th><th className="px-4 py-3 text-center">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {isLoading ? (
+                         <tr><td colSpan="9" className="px-4 py-12 text-center text-gray-500"><RefreshCw className="mx-auto h-8 w-8 animate-spin text-gray-400 mb-2"/> Sinkronisasi dengan server...</td></tr>
+                      ) : filteredData.length > 0 ? (
+                        filteredData.map((row, index) => (
+                          <tr key={row.id} className="border-b hover:bg-gray-50 transition-colors">
+                            <td className="px-4 py-3 font-medium text-gray-900">{index + 1}</td>
+                            <td className="px-4 py-3"><div className="font-semibold text-gray-800">{row.kecamatan}</div><div className="text-gray-500 text-xs">{row.kelurahan}</div></td>
+                            <td className="px-4 py-3"><div className="font-semibold text-gray-800">{row.namaNazhir}</div><div className="text-gray-500 text-xs">{row.tipeNazhir}</div></td>
+                            <td className="px-4 py-3">{row.namaWakif}</td>
+                            <td className="px-4 py-3"><span className="text-xs font-medium px-2.5 py-0.5 rounded-full" style={{ backgroundColor: settings.themeColor + '20', color: settings.themeDark }}>{row.peruntukan}</span><div className="text-gray-500 text-xs mt-1 truncate max-w-[150px]" title={row.keterangan}>{row.keterangan}</div></td>
+                            <td className="px-4 py-3">{row.luas}</td>
+                            <td className="px-4 py-3"><div className="font-medium">{row.noAiw || '-'}</div><div className="text-gray-500 text-xs">{row.tglAiw || '-'}</div></td>
+                            <td className="px-4 py-3"><div className="font-medium text-blue-600">{row.noSertifikat || 'Belum Ada'}</div><div className="text-gray-500 text-xs">{row.tglSertifikat || '-'}</div></td>
+                            <td className="px-4 py-3">
+                              <div className="flex items-center justify-center gap-2">
+                                <button onClick={() => handleEdit(row)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-md transition-colors" title="Edit"><Edit size={16} /></button>
+                                <button onClick={() => handleDelete(row.id)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-md transition-colors" title="Hapus"><Trash2 size={16} /></button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr><td colSpan="9" className="px-4 py-8 text-center text-gray-500">Tidak ada data yang ditemukan.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="p-4 border-t border-gray-100 text-sm text-gray-500 bg-gray-50 flex items-center justify-between">
+                  <span>Total Data: <strong>{filteredData.length}</strong> Objek Wakaf</span>
+                  {GAS_URL !== 'PASTE_URL_WEB_APP_ANDA_DISINI' && <span className="text-emerald-600 flex items-center gap-1"><CheckCircle size={14}/> Cloud Connected</span>}
+                </div>
+              </div>
+            </>
+
+          /* TAMPILAN LAPORAN */
+          ) : activeMenu === 'laporan' ? (
+            <div className="space-y-6 max-w-7xl mx-auto pb-8">
+              <div className="flex flex-col md:flex-row justify-between items-center bg-white p-5 rounded-xl shadow-sm border border-gray-100 gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 rounded-lg" style={{ backgroundColor: settings.themeColor + '20', color: settings.themeDark }}><BarChart3 size={24} /></div>
+                  <div>
+                    <h2 className="text-xl font-bold text-gray-800">Laporan & Rekapitulasi</h2>
+                    <p className="text-sm text-gray-500">Pratinjau laporan dan unduh dalam format PDF atau Excel.</p>
+                  </div>
+                </div>
+                <div className="flex gap-2 w-full md:w-auto">
+                  <button onClick={exportToExcel} disabled={isExporting} className={`flex-1 md:flex-none flex items-center justify-center gap-2 border px-5 py-2.5 rounded-md text-sm font-medium transition-colors ${isExporting ? 'opacity-70' : 'hover:brightness-95'}`} style={{ backgroundColor: settings.themeColor + '10', color: settings.themeDark, borderColor: settings.themeColor + '40' }}>
+                    <FileSpreadsheet size={18} /> {isExporting ? 'Menyiapkan...' : 'Download Excel'}
+                  </button>
+                  <button onClick={exportToPDF} disabled={isExportingPdf} className={`flex-1 md:flex-none flex items-center justify-center gap-2 bg-red-600 text-white px-5 py-2.5 rounded-md text-sm font-medium transition-colors shadow-sm ${isExportingPdf ? 'opacity-70 cursor-not-allowed' : 'hover:bg-red-700'}`}>
+                    <Printer size={18} /> {isExportingPdf ? 'Memproses PDF...' : 'Download PDF'}
+                  </button>
+                </div>
+              </div>
+
+              {/* AREA LAPORAN UNTUK EXPORT PDF */}
+              <div id="laporan-container" className="bg-white rounded-xl shadow-sm border border-gray-200 print:shadow-none print:border-none print:p-0">
+                
+                {/* -------------------- HALAMAN 1 (Summary & Chart) -------------------- */}
+                <div className="p-8 md:p-10 print:p-0">
+                  <div className="flex items-center gap-6 border-b-4 border-double border-gray-800 pb-5 mb-8 min-h-[80px]">
+                    {settings.logo && ( <img src={settings.logo} alt="Logo" className="w-20 h-20 object-contain shrink-0" /> )}
+                    <div className="text-left">
+                      <h1 className="text-2xl font-black text-gray-900 uppercase tracking-widest">Laporan Rekapitulasi Data Wakaf</h1>
+                      <h2 className="text-lg font-bold mt-1" style={{ color: settings.themeDark }}>{settings.instansiName}</h2>
+                      <p className="text-sm text-gray-500 mt-2">Data per Tanggal: <span className="font-semibold">{new Date().toLocaleDateString('id-ID', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span></p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+                    <div className="bg-gray-50 p-4 rounded-lg border border-gray-200 text-left shadow-sm">
+                      <p className="text-[11px] text-gray-500 uppercase font-bold mb-1 tracking-wider">Total Titik Wakaf</p>
+                      <p className="text-3xl font-black" style={{ color: settings.themeDark }}>{dashboardStats.totalWakaf}</p>
+                    </div>
+                    <div className="bg-gray-50 p-4 rounded-lg border border-gray-200 text-left shadow-sm">
+                      <p className="text-[11px] text-gray-500 uppercase font-bold mb-1 tracking-wider">Total Luas (m²)</p>
+                      <p className="text-3xl font-black" style={{ color: settings.themeDark }}>{dashboardStats.totalLuas.toLocaleString('id-ID')}</p>
+                    </div>
+                    <div className="bg-gray-50 p-4 rounded-lg border border-gray-200 text-left shadow-sm">
+                      <p className="text-[11px] text-gray-500 uppercase font-bold mb-1 tracking-wider">Jumlah Kecamatan</p>
+                      <p className="text-3xl font-black" style={{ color: settings.themeDark }}>{Object.keys(dashboardStats.byKecamatan).length}</p>
+                    </div>
+                    <div className="bg-gray-50 p-4 rounded-lg border border-gray-200 text-left shadow-sm">
+                      <p className="text-[11px] text-gray-500 uppercase font-bold mb-1 tracking-wider">Peruntukan</p>
+                      <p className="text-3xl font-black" style={{ color: settings.themeDark }}>{Object.keys(dashboardStats.byPeruntukan).length}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10">
+                    <div className="border border-gray-200 rounded-xl p-2 bg-gray-50/50">
+                      <VerticalBarChart dataObj={dashboardStats.byKecamatan} title="Distribusi Lokasi Wakaf per Kecamatan" themeColor={settings.themeColor} />
+                    </div>
+                    <div className="border border-gray-200 rounded-xl p-2 bg-gray-50/50">
+                      <DonutChart dataObj={dashboardStats.byPeruntukan} title="Proporsi Peruntukan Tanah Wakaf" themeColor={settings.themeColor} />
+                    </div>
+                  </div>
+                </div>
+
+                {/* --- PEMBATAS HALAMAN UNTUK EKSPOR PDF --- */}
+                <div className="html2pdf__page-break"></div>
+
+                {/* -------------------- HALAMAN 2 (Tabel Data & Tanda Tangan) -------------------- */}
+                <div className="p-8 md:p-10 pt-8 mt-8 border-t border-gray-200 print:p-0 print:border-none print:mt-0" style={{ pageBreakBefore: 'always' }}>
+                  <h3 className="text-lg font-bold text-gray-800 mb-4 border-l-4 pl-3" style={{ borderLeftColor: settings.themeColor }}>
+                    Daftar Rincian Aset Wakaf
+                  </h3>
+                  <div className="overflow-x-auto mb-8">
+                    <table className="w-full text-sm text-left border-collapse border border-gray-300">
+                      <thead className="bg-gray-100 text-gray-800 font-bold text-left">
+                        <tr>
+                          <th className="border border-gray-300 px-3 py-2 w-10">No</th>
+                          <th className="border border-gray-300 px-3 py-2">Lokasi</th>
+                          <th className="border border-gray-300 px-3 py-2">Nama Wakif</th>
+                          <th className="border border-gray-300 px-3 py-2">Nazhir</th>
+                          <th className="border border-gray-300 px-3 py-2">Luas (m²)</th>
+                          <th className="border border-gray-300 px-3 py-2">Peruntukan</th>
+                          <th className="border border-gray-300 px-3 py-2">Status Sertifikat</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.map((item, idx) => (
+                          <tr key={item.id} className="hover:bg-gray-50">
+                            <td className="border border-gray-300 px-3 py-2 font-medium">{idx + 1}</td>
+                            <td className="border border-gray-300 px-3 py-2"><span className="font-semibold">{item.kecamatan}</span> <br/><span className="text-xs text-gray-500">{item.kelurahan}</span></td>
+                            <td className="border border-gray-300 px-3 py-2">{item.namaWakif}</td>
+                            <td className="border border-gray-300 px-3 py-2">{item.namaNazhir} <br/> <span className="text-xs text-gray-500">({item.tipeNazhir})</span></td>
+                            <td className="border border-gray-300 px-3 py-2 font-medium">{item.luas}</td>
+                            <td className="border border-gray-300 px-3 py-2">{item.peruntukan}</td>
+                            <td className="border border-gray-300 px-3 py-2">
+                              {item.noSertifikat ? <span className="text-emerald-700 font-bold text-xs uppercase">Bersertifikat</span> : <span className="text-red-500 font-bold text-xs uppercase">Belum</span>}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Blok Tanda Tangan */}
+                  <div className="flex justify-end break-inside-avoid pb-8 pr-8">
+                    <div className="text-left text-sm text-gray-800">
+                      <p>{settings.alamat.split(',').pop().trim()}, {new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                      <p className="mt-1 font-bold">{settings.pejabatJabatan}</p>
+                      <p className="mt-24 font-bold underline">{settings.pejabatName}</p>
+                      <p className="whitespace-pre-line text-xs text-gray-600 mt-1.5 leading-relaxed">{settings.pejabatKeterangan}</p>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+
+          /* TAMPILAN PENGATURAN */
+          ) : activeMenu === 'pengaturan' ? (
+            <div className="space-y-6 max-w-7xl mx-auto pb-8">
+              <div className="flex justify-between items-center bg-white p-5 rounded-xl shadow-sm border border-gray-100 gap-4 relative overflow-hidden">
+                <div className="flex items-center gap-3 relative z-10">
+                  <div className="p-3 bg-gray-100 text-gray-700 rounded-lg"><Settings size={24} /></div>
+                  <div>
+                    <h2 className="text-xl font-bold text-gray-800">Pengaturan Sistem</h2>
+                    <p className="text-sm text-gray-500">Sesuaikan profil instansi, warna kustom, dan dokumen cetak.</p>
+                  </div>
+                </div>
+                <div className={`absolute right-5 top-1/2 -translate-y-1/2 flex items-center gap-2 bg-emerald-100 text-emerald-800 px-4 py-2 rounded-lg font-medium transition-all duration-500 transform ${showSaveToast ? 'opacity-100 translate-x-0' : 'opacity-0 translate-x-10 pointer-events-none'}`}>
+                  <CheckCircle size={18} /> Tersimpan!
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveSettings}>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="space-y-6">
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                      <div className="bg-gray-50 px-6 py-4 border-b border-gray-100 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Building2 size={18} className="text-gray-500" />
+                          <h3 className="font-bold text-gray-800">Profil Instansi & Tampilan</h3>
+                        </div>
+                      </div>
+                      <div className="p-6 space-y-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">Logo Website & Laporan</label>
+                          <div className="flex items-center gap-4">
+                            {tempSettings.logo ? ( <img src={tempSettings.logo} alt="Preview" className="w-14 h-14 object-contain border border-gray-200 rounded-md bg-white p-1" /> ) : ( <div className="w-14 h-14 bg-gray-100 border border-gray-200 rounded-md flex items-center justify-center text-gray-400"><Building2 size={24} /></div> )}
+                            <input type="file" accept="image/*" onChange={handleDirectLogoUpload} className="text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-gray-100 cursor-pointer" />
+                          </div>
+                        </div>
+
+                        {/* PENGATURAN TEMA WARNA CUSTOM (COLOR PICKER) */}
+                        <div className="pt-4 border-t border-gray-100 mt-4">
+                          <label className="block text-sm font-medium text-gray-700 mb-3 flex items-center gap-2">
+                            <Palette size={16}/> Tema Warna Aplikasi (Custom)
+                          </label>
+                          <div className="flex items-center gap-4">
+                            <input 
+                              type="color" 
+                              name="themeColor"
+                              className="w-14 h-14 p-1 rounded-md cursor-pointer border border-gray-200 bg-white"
+                              value={tempSettings.themeColor}
+                              onChange={(e) => {
+                                const newColor = e.target.value;
+                                setTempSettings(prev => ({
+                                  ...prev, 
+                                  themeColor: newColor, 
+                                  themeDark: darkenHex(newColor, 40) // Otomatis bikin versi gelap untuk Sidebar
+                                }));
+                              }}
+                            />
+                            <div>
+                              <p className="text-sm font-medium text-gray-800">Pilih Warna Utama</p>
+                              <p className="text-xs text-gray-500 max-w-[200px]">Warna akan mengubah desain Dashboard, Sidebar, dan Grafik secara otomatis.</p>
+                            </div>
+                          </div>
+                          
+                          <div className="mt-4 flex gap-2">
+                            {themeOptions.map(t => (
+                              <button 
+                                key={t.id} type="button" title={t.name}
+                                onClick={() => setTempSettings(prev => ({...prev, themeColor: t.color, themeDark: darkenHex(t.color, 40)}))}
+                                className={`w-8 h-8 rounded-full border-2 transition-transform hover:scale-110 shadow-sm ${tempSettings.themeColor === t.color ? 'border-gray-800 scale-110' : 'border-transparent'}`}
+                                style={{ backgroundColor: t.color }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="pt-4 border-t border-gray-100 mt-4">
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Nama Sistem / Aplikasi</label>
+                          <input type="text" name="systemName" value={tempSettings.systemName} onChange={handleSettingsChange} className="w-full p-2.5 border border-gray-300 rounded-md outline-none bg-gray-50" required />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Nama Instansi (Kop Laporan)</label>
+                          <input type="text" name="instansiName" value={tempSettings.instansiName} onChange={handleSettingsChange} className="w-full p-2.5 border border-gray-300 rounded-md outline-none" required />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Alamat Lengkap</label>
+                          <textarea name="alamat" value={tempSettings.alamat} onChange={handleSettingsChange} rows="3" className="w-full p-2.5 border border-gray-300 rounded-md outline-none" required></textarea>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-6">
+                    <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                      <div className="bg-blue-50 px-6 py-4 border-b border-blue-100 flex items-center gap-2">
+                        <User size={18} className="text-blue-600" />
+                        <h3 className="font-bold text-blue-900">Format Penandatangan Laporan</h3>
+                      </div>
+                      <div className="p-6 space-y-4">
+                        <div className="bg-blue-50/50 p-3 rounded-lg border border-blue-100 mb-2">
+                          <p className="text-sm text-blue-800">Ditampilkan pada bagian bawah dokumen Cetak/PDF (Halaman 2).</p>
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Nama Jabatan</label>
+                          <input type="text" name="pejabatJabatan" value={tempSettings.pejabatJabatan} onChange={handleSettingsChange} className="w-full p-2.5 border border-gray-300 rounded-md outline-none" required />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Nama Pejabat</label>
+                          <input type="text" name="pejabatName" value={tempSettings.pejabatName} onChange={handleSettingsChange} className="w-full p-2.5 border border-gray-300 rounded-md outline-none" required />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-1">Keterangan Tambahan / NIP</label>
+                          <textarea name="pejabatKeterangan" value={tempSettings.pejabatKeterangan} onChange={handleSettingsChange} rows="4" className="w-full p-2.5 border border-gray-300 rounded-md outline-none text-sm" placeholder="Contoh:&#10;NIP. 19700101 200003 1 001"></textarea>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bg-gray-50 rounded-xl p-6 border border-gray-200 flex items-center justify-between">
+                      <p className="text-sm text-gray-500">Pastikan data sudah benar sebelum menyimpan.</p>
+                      <button type="submit" className="flex items-center gap-2 text-white px-8 py-3 rounded-lg font-medium transition-colors shadow-sm hover:brightness-90" style={{ backgroundColor: settings.themeColor }}>
+                        <Save size={20} /> Simpan Pengaturan
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </form>
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full text-gray-400">
+              <LayoutDashboard size={64} className="mb-4 text-gray-300" />
+            </div>
+          )}
+        </main>
+      </div>
+
+      {}
+      {isModalOpen && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-4xl my-8">
+            <div className="flex justify-between items-center p-6 border-b border-gray-100 bg-gray-50 rounded-t-xl">
+              <h2 className="text-xl font-bold flex items-center gap-2" style={{ color: settings.themeDark }}>
+                {isEditing ? <Edit size={24} style={{ color: settings.themeColor }} /> : <Plus size={24} style={{ color: settings.themeColor }} />}
+                {isEditing ? 'Edit Data Wakaf' : 'Tambah Data Wakaf Baru'}
+              </h2>
+              <button onClick={() => setIsModalOpen(false)} className="text-gray-400 hover:text-gray-600 p-1 hover:bg-gray-200 rounded-full transition-colors"><X size={24} /></button>
+            </div>
+
+            <form onSubmit={handleSave} className="p-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                
+                <div className="p-4 rounded-lg border" style={{ backgroundColor: settings.themeColor + '08', borderColor: settings.themeColor + '30' }}>
+                  <h3 className="font-semibold mb-3 flex items-center gap-2" style={{ color: settings.themeDark }}><MapPin size={18} /> Data Lokasi & Luas</h3>
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Kecamatan</label>
+                      <select name="kecamatan" value={formData.kecamatan} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none" required>
+                        <option value="">Pilih Kecamatan...</option>
+                        {kecamatanList.map(kec => <option key={kec} value={kec}>{kec}</option>)}
+                      </select>
+                    </div>
+                    <div><label className="block text-sm font-medium text-gray-700 mb-1">Kelurahan</label><input type="text" name="kelurahan" value={formData.kelurahan} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none" required /></div>
+                    <div><label className="block text-sm font-medium text-gray-700 mb-1">Luas (m²)</label><input type="number" name="luas" value={formData.luas} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none" required /></div>
+                  </div>
+                </div>
+
+                <div className="bg-blue-50/50 p-4 rounded-lg border border-blue-100">
+                  <h3 className="font-semibold text-blue-800 mb-3 flex items-center gap-2"><Building2 size={18} /> Wakif & Nazhir</h3>
+                  <div className="space-y-3">
+                    <div><label className="block text-sm font-medium text-gray-700 mb-1">Nama Wakif</label><input type="text" name="namaWakif" value={formData.namaWakif} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none" required /></div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Tipe Nazhir</label>
+                      <select name="tipeNazhir" value={formData.tipeNazhir} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none">{tipeNazhirList.map(tipe => <option key={tipe} value={tipe}>{tipe}</option>)}</select>
+                    </div>
+                    <div><label className="block text-sm font-medium text-gray-700 mb-1">Nama Nazhir</label><input type="text" name="namaNazhir" value={formData.namaNazhir} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none" required /></div>
+                  </div>
+                </div>
+
+                <div className="md:col-span-2 bg-amber-50/50 p-4 rounded-lg border border-amber-100">
+                  <h3 className="font-semibold text-amber-800 mb-3 flex items-center gap-2"><FileText size={18} /> Peruntukan Wakaf</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Kategori Peruntukan</label>
+                      <select name="peruntukan" value={formData.peruntukan} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none">{peruntukanList.map(p => <option key={p} value={p}>{p}</option>)}</select>
+                    </div>
+                    <div><label className="block text-sm font-medium text-gray-700 mb-1">Keterangan Detail</label><input type="text" name="keterangan" value={formData.keterangan} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none" /></div>
+                  </div>
+                </div>
+
+                <div className="md:col-span-2 bg-purple-50/50 p-4 rounded-lg border border-purple-100">
+                  <h3 className="font-semibold text-purple-800 mb-4 flex items-center gap-2"><FileText size={18} /> Legalitas (Arsip PDF Tertutup)</h3>
+                  
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="bg-white p-4 rounded-lg border border-purple-100 shadow-sm space-y-4">
+                      <h4 className="font-medium text-sm text-purple-700 mb-2 border-b border-purple-50 pb-2">Dokumen AIW / APAIW</h4>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div><label className="block text-xs font-medium text-gray-700 mb-1">Nomor AIW</label><input type="text" name="noAiw" value={formData.noAiw} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none text-sm" /></div>
+                        <div><label className="block text-xs font-medium text-gray-700 mb-1">Tanggal AIW</label><input type="date" name="tglAiw" value={formData.tglAiw} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none text-sm" /></div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 mb-1">Arsip Berkas (PDF)</label>
+                        {formData.fileAiw ? (
+                          <div className="flex items-center justify-between p-2 bg-gray-50 border border-gray-200 rounded-md"><span className="text-xs text-gray-700 font-medium truncate flex items-center gap-1"><FileText size={14}/> {formData.fileAiw}</span><button type="button" onClick={() => removeFile('fileAiw')} className="text-red-500 hover:text-red-700 p-1"><X size={14}/></button></div>
+                        ) : ( <input type="file" accept=".pdf" onChange={(e) => handleFileUpload(e, 'fileAiw')} className="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:font-medium file:bg-gray-100 border rounded-md p-1 cursor-pointer" /> )}
+                      </div>
+                    </div>
+
+                    <div className="bg-white p-4 rounded-lg border border-purple-100 shadow-sm space-y-4">
+                      <h4 className="font-medium text-sm text-purple-700 mb-2 border-b border-purple-50 pb-2">Sertifikat Wakaf</h4>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div><label className="block text-xs font-medium text-gray-700 mb-1">Nomor Sertifikat</label><input type="text" name="noSertifikat" value={formData.noSertifikat} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none text-sm" /></div>
+                        <div><label className="block text-xs font-medium text-gray-700 mb-1">Tanggal Terbit</label><input type="date" name="tglSertifikat" value={formData.tglSertifikat} onChange={handleInputChange} className="w-full p-2 border border-gray-300 rounded-md outline-none text-sm" /></div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 mb-1">Arsip Berkas (PDF)</label>
+                        {formData.fileSertifikat ? (
+                          <div className="flex items-center justify-between p-2 bg-gray-50 border border-gray-200 rounded-md"><span className="text-xs text-gray-700 font-medium truncate flex items-center gap-1"><FileText size={14}/> {formData.fileSertifikat}</span><button type="button" onClick={() => removeFile('fileSertifikat')} className="text-red-500 hover:text-red-700 p-1"><X size={14}/></button></div>
+                        ) : ( <input type="file" accept=".pdf" onChange={(e) => handleFileUpload(e, 'fileSertifikat')} className="w-full text-xs text-gray-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:font-medium file:bg-gray-100 border rounded-md p-1 cursor-pointer" /> )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              <div className="mt-8 flex justify-end gap-3 pt-4 border-t border-gray-100">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="px-6 py-2 border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50 font-medium transition-colors">Batal</button>
+                <button type="submit" className="flex items-center gap-2 text-white px-8 py-2.5 rounded-lg font-medium transition-colors shadow-sm hover:brightness-90" style={{ backgroundColor: settings.themeColor }}>
+                  {isLoading ? <RefreshCw className="animate-spin" size={18} /> : <Save size={18} />} Simpan Data
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
